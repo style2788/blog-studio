@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>네이버 블로그 멀티 AI 글 작성기 v1.2</title>
+<title>네이버 블로그 멀티 AI 글 작성기 v1.3</title>
 <style>
 :root{
   --bg:#f4f6f8; --panel:#fff; --line:#e1e5ea; --text:#1d2329; --sub:#5d6873; --muted:#8a949e;
@@ -140,11 +140,25 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:#f6f8fa;border:1px solid 
 .toast.on{opacity:1}
 .gen img{max-width:240px;border-radius:6px;border:1px solid var(--line)}
 .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px}
+/* GIF 만들기 */
+.gif-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+@media(max-width:760px){.gif-grid{grid-template-columns:1fr}}
+#gVid{width:100%;max-height:260px;border-radius:8px;background:#111;margin-top:6px}
+#gStage{max-width:100%;border-radius:8px;background:#eef1f4;display:block;cursor:crosshair}
+.gthumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.gt{position:relative;width:78px;cursor:pointer}.gt img{width:78px;height:78px;object-fit:cover;border-radius:6px;display:block}
+.gt .no{position:absolute;top:3px;left:3px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;padding:1px 5px;border-radius:8px}
+.gt .ctl{display:flex;justify-content:space-between}.gt .ctl .btn{padding:1px 5px;font-size:11px}
+.gpick{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px;background:#fafbfc}
+.gbar{height:6px;background:#eef1f4;border-radius:3px;overflow:hidden}.gbar i{display:block;height:100%;background:var(--green);width:0;transition:width .2s}
+.gres{margin-top:8px}.gres img{max-width:100%;border-radius:8px;border:1px solid var(--line);display:block}
+.rangev{display:flex;gap:8px;align-items:center}.rangev input[type=range]{flex:1}.rangev b{min-width:52px;text-align:right;font-size:12px}
+.ph .gifb{position:absolute;bottom:4px;left:4px;background:#7b3fe4;color:#fff;font-size:10px;padding:1px 5px;border-radius:8px}
 </style>
 </head>
 <body>
 <header>
-  <h1>네이버 블로그 멀티 AI 글 작성기</h1><span class="ver">v1.2 · 2026-12-11</span>
+  <h1>네이버 블로그 멀티 AI 글 작성기</h1><span class="ver">v1.3 · 2026-12-11</span>
   <span class="sp"></span>
   <button class="btn small" id="btnSample">샘플 데이터 넣기</button>
   <button class="btn small" id="btnSettings">⚙ API 키·모델 설정</button>
@@ -167,12 +181,13 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:#f6f8fa;border:1px solid 
     <h2><span class="num">2</span>사진 올리기</h2>
     <div class="hint" style="margin:0 0 8px">칸마다 사진을 끌어다 놓거나 [+ 추가]를 누르세요. 칸에 넣은 사진은 그 문단에 바로 배치돼요. 분류가 귀찮은 사진은 맨 아래 <b>기타·자동분류</b> 칸에 한꺼번에 넣으면 AI가 나눠요. 빈 칸의 문단은 건너뜁니다. (JPG·PNG·WEBP, 아이폰은 카메라 설정 '높은 호환성' 권장)</div>
     <div class="slots" id="slots"></div>
-    <input type="file" id="file" accept="image/*" multiple hidden>
+    <input type="file" id="file" accept="image/*,video/*" multiple hidden>
     <input type="file" id="cam" accept="image/*" capture="environment" hidden>
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12px;align-items:center">
       <label style="display:inline;margin:0"><input type="checkbox" id="optStrip" checked> 위치정보(EXIF) 제거 후 사용</label>
       <label style="display:inline;margin:0">긴 변 <select id="optMax" style="width:auto;padding:2px 4px"><option>1200</option><option selected>1600</option><option>2000</option></select> px로 축소</label>
       <label style="display:inline;margin:0"><input type="checkbox" id="optSortTime" checked> 촬영시각 순 정렬</label>
+      <button class="btn small" id="btnGif" title="숟가락샷·클로즈업 움짤을 만들어 사진 칸에 넣어요">🎞 GIF 만들기</button>
       <button class="btn small" id="btnClearPh">사진 모두 지우기</button>
     </div>
     <div class="hint" id="phHint"></div>
@@ -282,7 +297,198 @@ pre.raw{white-space:pre-wrap;font-size:12px;background:#f6f8fa;border:1px solid 
   </div>
 </div></div>
 <div class="toast" id="toast"></div>
+<!-- GIF maker modal (v1.3) -->
+<div class="modal" id="mGif"><div class="box" style="max-width:920px">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;font-size:16px">🎞 GIF 만들기</h2><span style="flex:1"></span><button class="btn small" id="gClose">닫기</button></div>
+  <div class="hint">영상과 사진은 이 기기 안에서만 처리되고 어디에도 올라가지 않아요. 만든 GIF는 사진 칸에 넣으면 본문 문단에 함께 배치돼요.</div>
+  <div class="tabs" id="gModes" style="margin-top:8px">
+    <span class="tab on" data-m="video">영상 구간 → GIF</span>
+    <span class="tab" data-m="photos">연속 사진 → GIF</span>
+    <span class="tab" data-m="zoom">사진 한 장 → 클로즈업</span>
+  </div>
+  <div class="gif-grid">
+    <div>
+      <div data-gm="video">
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" id="gPickVid">영상 고르기</button><button class="btn small mobile-only" id="gCamVid">🎥 바로 찍기</button></div>
+        <input type="file" id="gVidFile" accept="video/*" hidden><input type="file" id="gVidCam" accept="video/*" capture="environment" hidden>
+        <video id="gVid" playsinline muted controls preload="auto" hidden></video>
+        <div class="hint" id="gVidInfo">숟가락으로 떠 올리는 장면처럼 2~4초짜리 짧은 장면이 잘 어울려요.</div>
+        <label>시작 위치</label><div class="rangev"><input type="range" id="gStart" min="0" max="0" step="0.05" value="0"><b id="gStartV">0.0초</b></div>
+        <button class="btn small" id="gUseCur">지금 보는 위치를 시작으로</button>
+        <label>길이</label><div class="rangev"><input type="range" id="gLen" min="0.5" max="8" step="0.1" value="3"><b id="gLenV">3.0초</b></div>
+        <label>재생 속도</label><select id="gSpeed"><option value="0.5">0.5배 (느리게)</option><option value="0.75">0.75배</option><option value="1" selected>1배</option><option value="1.5">1.5배</option><option value="2">2배 (빠르게)</option></select>
+        <label>화면 확대</label><div class="rangev"><input type="range" id="gCz" min="1" max="3" step="0.05" value="1"><b id="gCzV">1.0배</b></div>
+        <div class="row">
+          <div><label>가로 위치</label><input type="range" id="gCx" min="0" max="100" value="50" style="width:100%"></div>
+          <div><label>세로 위치</label><input type="range" id="gCy" min="0" max="100" value="50" style="width:100%"></div>
+        </div>
+      </div>
+      <div data-gm="photos" hidden>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" id="gPickImgs">사진 여러 장 고르기</button><button class="btn small" id="gFromSlots">올린 사진에서 고르기</button><button class="btn small" id="gClrImgs">비우기</button></div>
+        <input type="file" id="gImgFiles" accept="image/*" multiple hidden>
+        <div class="gthumbs" id="gThumbs"></div>
+        <label>장당 보여줄 시간</label><select id="gHold"><option value="300">0.3초</option><option value="500">0.5초</option><option value="800" selected>0.8초</option><option value="1200">1.2초</option><option value="2000">2초</option></select>
+        <label>넘기는 방식</label><select id="gTrans"><option value="0">바로 넘김</option><option value="4" selected>부드럽게 겹치며 넘김</option></select>
+      </div>
+      <div data-gm="zoom" hidden>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small" id="gPickOne">사진 고르기</button><button class="btn small" id="gFromSlot1">올린 사진에서 고르기</button></div>
+        <input type="file" id="gOneFile" accept="image/*" hidden>
+        <div class="hint">오른쪽 미리보기에서 클로즈업할 곳(예: 숟가락 위 면발)을 누르세요. 점선 네모가 마지막에 보이는 범위예요.</div>
+        <label>효과</label><select id="gKbMode"><option value="in">천천히 다가가기 (줌인)</option><option value="inout" selected>다가갔다가 다시 멀어지기</option><option value="out">멀어지기 (줌아웃)</option></select>
+        <label>확대 배율</label><div class="rangev"><input type="range" id="gKbZoom" min="1.2" max="3" step="0.1" value="1.8"><b id="gKbZoomV">1.8배</b></div>
+        <label>움직이는 시간</label><div class="rangev"><input type="range" id="gKbDur" min="1" max="5" step="0.5" value="2.5"><b id="gKbDurV">2.5초</b></div>
+      </div>
+      <div class="gpick" id="gPicker" hidden></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:12px 0 4px">
+      <div class="row">
+        <div><label>비율</label><select id="gAspect"><option value="1:1" selected>1:1 정사각</option><option value="4:5">4:5 세로</option><option value="3:4">3:4 세로</option><option value="4:3">4:3 가로</option><option value="16:9">16:9 가로</option><option value="orig">원본 비율</option></select></div>
+        <div><label>가로 크기</label><select id="gWidth"><option value="360">360px (가벼움)</option><option value="480" selected>480px (권장)</option><option value="600">600px</option><option value="720">720px (선명, 무거움)</option></select></div>
+      </div>
+      <div class="row">
+        <div data-gm="video zoom"><label>초당 프레임</label><select id="gFps"><option>8</option><option selected>10</option><option>12</option><option>15</option></select></div>
+        <div><label>목표 용량 (넘으면 자동으로 줄임)</label><select id="gTarget"><option value="3">3MB</option><option value="5">5MB</option><option value="10" selected>10MB</option><option value="19">19MB</option></select></div>
+      </div>
+      <div class="row">
+        <div><label>색 수</label><select id="gColors"><option value="256" selected>256색 (선명)</option><option value="128">128색</option><option value="64">64색 (가벼움)</option></select></div>
+        <div style="padding-top:22px">
+          <label style="display:inline;margin:0"><input type="checkbox" id="gDither" checked> 색 경계 부드럽게</label><br>
+          <label style="display:inline;margin:0" data-gm="video photos"><input type="checkbox" id="gBoom"> 앞뒤 왕복 재생</label>
+        </div>
+      </div>
+    </div>
+    <div>
+      <canvas id="gStage" width="480" height="480"></canvas>
+      <div class="hint" id="gStageHint">영상이나 사진을 고르면 여기에 미리 보여요.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn" id="gPreview">▶ 움직임 미리보기</button>
+        <button class="btn primary" id="gMake">GIF 만들기</button>
+        <button class="btn" id="gStop" disabled>중지</button>
+      </div>
+      <div class="gbar" style="margin-top:8px"><i id="gBar"></i></div>
+      <div class="hint" id="gMsg"></div>
+      <div class="gres" id="gRes" hidden>
+        <img id="gOut" alt="만든 GIF">
+        <div class="hint" id="gInfo"></div>
+        <label>메모 (본문 사진 설명에 쓰여요)</label><input type="text" id="gMemo" placeholder="예: 바지락칼국수 면발 숟가락샷">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+          <select id="gSlot" style="width:auto"></select><button class="btn primary small" id="gToSlot">이 칸에 넣기</button>
+          <button class="btn small" id="gSave">GIF 파일 저장</button><button class="btn small mobile-only" id="gShare">폰에 저장·공유</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
 
+<script type="text/plain" id="gifCoreSrc">
+/* GIF 인코더 코어: 외부 라이브러리 없이 동작 (Worker 안에서 실행) */
+function gifPalette(frames,maxColors){
+  const hist=new Uint32Array(32768);
+  let px=0; for(const f of frames) px+=f.data.length/4;
+  const step=Math.max(1,Math.floor(px/400000));
+  for(const f of frames){ const d=f.data, n=d.length/4; for(let i=0;i<n;i+=step){ const o=i*4; hist[((d[o]>>3)<<10)|((d[o+1]>>3)<<5)|(d[o+2]>>3)]++; } }
+  const ids=[]; for(let i=0;i<32768;i++) if(hist[i]) ids.push(i);
+  const ch=(id,c)=>c===0?(id>>10)&31:c===1?(id>>5)&31:id&31;
+  const mkBox=arr=>{ let cnt=0; const mn=[31,31,31], mx=[0,0,0]; for(const id of arr){ cnt+=hist[id]; for(let c=0;c<3;c++){ const v=ch(id,c); if(v<mn[c])mn[c]=v; if(v>mx[c])mx[c]=v; } } return {arr,cnt,mn,mx}; };
+  let boxes=[mkBox(ids)];
+  while(boxes.length<maxColors){
+    let bi=-1, best=0;
+    boxes.forEach((b,i)=>{ if(b.arr.length<2) return; const r=Math.max(b.mx[0]-b.mn[0],b.mx[1]-b.mn[1],b.mx[2]-b.mn[2]); const s=r*Math.sqrt(b.cnt); if(s>best){best=s;bi=i;} });
+    if(bi<0) break;
+    const b=boxes[bi]; const rr=[0,1,2].map(c=>b.mx[c]-b.mn[c]); const c=rr.indexOf(Math.max(...rr));
+    const arr=b.arr.slice().sort((x,y)=>ch(x,c)-ch(y,c));
+    let acc=0, cut=1; for(let i=0;i<arr.length-1;i++){ acc+=hist[arr[i]]; if(acc>=b.cnt/2){ cut=i+1; break; } cut=i+1; }
+    boxes.splice(bi,1,mkBox(arr.slice(0,cut)),mkBox(arr.slice(cut)));
+  }
+  return boxes.map(b=>{ let r=0,g=0,bl=0,n=0; for(const id of b.arr){ const w=hist[id]; r+=(ch(id,0)*8+4)*w; g+=(ch(id,1)*8+4)*w; bl+=(ch(id,2)*8+4)*w; n+=w; } n=n||1; return [Math.round(r/n),Math.round(g/n),Math.round(bl/n)]; });
+}
+function GifOut(){ this.b=new Uint8Array(1<<20); this.n=0; }
+GifOut.prototype.push=function(){ for(let i=0;i<arguments.length;i++) this.byte(arguments[i]); };
+GifOut.prototype.byte=function(v){ if(this.n===this.b.length){ const nb=new Uint8Array(this.b.length*2); nb.set(this.b); this.b=nb; } this.b[this.n++]=v; };
+GifOut.prototype.bytes=function(){ return this.b.slice(0,this.n); };
+function gifLzw(out,idx,minSize){
+  out.push(minSize);
+  const clear=1<<minSize, eoi=clear+1; let size=minSize+1, next=eoi+1;
+  const table=new Int16Array(1<<20).fill(-1); const used=[];
+  let acc=0, nb=0; const buf=new GifOut();
+  const emit=code=>{ acc|=code<<nb; nb+=size; while(nb>=8){ buf.byte(acc&255); acc>>>=8; nb-=8; } };
+  emit(clear);
+  let cur=idx[0];
+  for(let i=1;i<idx.length;i++){
+    const k=idx[i], key=(cur<<8)|k, c=table[key];
+    if(c<0){
+      emit(cur);
+      if(next===4096){ emit(clear); for(const u of used) table[u]=-1; used.length=0; next=eoi+1; size=minSize+1; }
+      else { if(next>=(1<<size)) size++; table[key]=next++; used.push(key); }
+      cur=k;
+    } else cur=c;
+  }
+  emit(cur); emit(eoi);
+  if(nb>0) buf.byte(acc&255);
+  const bb=buf.b, bl=buf.n;
+  for(let i=0;i<bl;i+=255){ const n=Math.min(255,bl-i); out.byte(n); for(let j=0;j<n;j++) out.byte(bb[i+j]); }
+  out.push(0);
+}
+function encodeGIF(frames,W,H,opt,progress){
+  opt=Object.assign({colors:256,dither:0.6,optimize:true,tol:6},opt||{});
+  const transp=opt.optimize&&frames.length>1;
+  const pal=gifPalette(frames,Math.max(2,Math.min(256,opt.colors)-(transp?1:0)));
+  const tIdx=transp?pal.length:-1;
+  let bits=1; while((1<<bits)<pal.length+(transp?1:0)) bits++;
+  const palSize=1<<bits;
+  const out=new GifOut(); const w16=v=>{ out.push(v&255,(v>>8)&255); };
+  for(const c of 'GIF89a') out.push(c.charCodeAt(0));
+  w16(W); w16(H); out.push(0x80|(7<<4)|(bits-1),0,0);
+  for(let i=0;i<palSize;i++){ const p=pal[i]||[0,0,0]; out.push(p[0],p[1],p[2]); }
+  out.push(0x21,0xFF,0x0B); for(const c of 'NETSCAPE2.0') out.push(c.charCodeAt(0)); out.push(3,1,0,0,0);
+  const lut=new Int16Array(32768).fill(-1);
+  const near=(r,g,b)=>{ const key=((r>>3)<<10)|((g>>3)<<5)|(b>>3); let v=lut[key]; if(v>=0) return v;
+    const R=(r>>3)*8+4,G=(g>>3)*8+4,B=(b>>3)*8+4; let bd=1e9; v=0;
+    for(let i=0;i<pal.length;i++){ const p=pal[i]; const dr=p[0]-R,dg=p[1]-G,db=p[2]-B; const d=2*dr*dr+4*dg*dg+3*db*db; if(d<bd){bd=d;v=i;} }
+    lut[key]=v; return v; };
+  const ref=new Uint8Array(W*H*3);
+  let tAcc=0, csPrev=0;
+  const ds=opt.dither;
+  for(let f=0;f<frames.length;f++){
+    const d=frames[f].data; const idx=new Uint8Array(W*H);
+    let e0=new Float32Array((W+2)*3), e1=new Float32Array((W+2)*3);
+    let x0=W,y0=H,x1=-1,y1=-1;
+    for(let y=0;y<H;y++){
+      for(let x=0;x<W;x++){
+        const p=y*W+x, o=p*4, s=p*3, eo=(x+1)*3;
+        const r0=d[o],g0=d[o+1],b0=d[o+2];
+        if(transp&&f>0&&Math.abs(r0-ref[s])<=opt.tol&&Math.abs(g0-ref[s+1])<=opt.tol&&Math.abs(b0-ref[s+2])<=opt.tol){ idx[p]=tIdx; continue; }
+        let r=r0+e0[eo]*ds, g=g0+e0[eo+1]*ds, b=b0+e0[eo+2]*ds;
+        r=r<0?0:r>255?255:r|0; g=g<0?0:g>255?255:g|0; b=b<0?0:b>255?255:b|0;
+        const i=near(r,g,b), q=pal[i]; idx[p]=i;
+        ref[s]=r0; ref[s+1]=g0; ref[s+2]=b0;
+        if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y;
+        if(ds>0){ const er=r-q[0],eg=g-q[1],eb=b-q[2];
+          e0[eo+3]+=er*7/16; e0[eo+4]+=eg*7/16; e0[eo+5]+=eb*7/16;
+          e1[eo-3]+=er*3/16; e1[eo-2]+=eg*3/16; e1[eo-1]+=eb*3/16;
+          e1[eo]+=er*5/16; e1[eo+1]+=eg*5/16; e1[eo+2]+=eb*5/16;
+          e1[eo+3]+=er/16; e1[eo+4]+=eg/16; e1[eo+5]+=eb/16; }
+      }
+      const t=e0; e0=e1; e1=t; e1.fill(0);
+    }
+    if(x1<0){ x0=0;y0=0;x1=0;y1=0; }
+    const fw=x1-x0+1, fh=y1-y0+1;
+    let sub=idx; if(fw!==W||fh!==H){ sub=new Uint8Array(fw*fh); for(let y=0;y<fh;y++) sub.set(idx.subarray((y0+y)*W+x0,(y0+y)*W+x0+fw),y*fw); }
+    tAcc+=frames[f].delay||100; const cs=Math.max(2,Math.round(tAcc/10)-csPrev); csPrev+=cs;
+    out.push(0x21,0xF9,4,(1<<2)|(transp?1:0)); w16(cs); out.push(transp?tIdx:0,0);
+    out.push(0x2C); w16(x0); w16(y0); w16(fw); w16(fh); out.push(0);
+    gifLzw(out,sub,Math.max(2,bits));
+    if(progress) progress(f+1,frames.length,out.n);
+  }
+  out.push(0x3B);
+  return out.bytes();
+}
+if(typeof self!=='undefined'&&typeof window==='undefined'&&typeof importScripts==='function'){
+  self.onmessage=e=>{ const {frames,W,H,opt}=e.data;
+    try{ const bytes=encodeGIF(frames,W,H,opt,(i,n,sz)=>self.postMessage({type:'progress',i,n,sz})); self.postMessage({type:'done',bytes},[bytes.buffer]); }
+    catch(err){ self.postMessage({type:'error',message:String(err&&err.message||err)}); } };
+}
+if(typeof module!=='undefined') module.exports={encodeGIF,gifPalette};
+</script>
 <script>
 'use strict';
 /* =========================================================
@@ -529,8 +735,15 @@ function canvasOf(img,max){ const r=Math.min(1,max/Math.max(img.naturalWidth,img
 async function addFiles(files,slot='auto'){
   const strip=$('#optStrip').checked, max=+$('#optMax').value;
   for(const file of files){
+    if(file.type.startsWith('video/')){ openGif('video',file,slot); toast('영상은 GIF로 만들어 넣어요'); continue; }
     if(!file.type.startsWith('image/')) continue;
     try{
+      if(file.type==='image/gif'){ // 움짤은 다시 그리면 멈춘 사진이 되므로 원본 그대로
+        const full=await blobToDataURL(file), img=await loadImg(full), big=canvasOf(img,max), small=canvasOf(img,768);
+        state.photos.push({ id:state.nextId++, name:file.name, gpsOrig:false, taken:null, full, small:small.toDataURL('image/jpeg',0.8), still:big.toDataURL('image/jpeg',0.88), isGif:true,
+          w:img.naturalWidth, h:img.naturalHeight, slot, category: slot==='auto'? guessCatByName(file.name) : slot, memo:'', desc:'', alt:'', caption:'', aiCat:false, score:0 });
+        continue;
+      }
       const buf=await file.arrayBuffer(); const ex=readExif(buf);
       const url=URL.createObjectURL(file); const img=await loadImg(url);
       const big=canvasOf(img,max), small=canvasOf(img,768);
@@ -563,7 +776,7 @@ function renderPhotos(){
      <div class="sh">${auto?AUTO_LABEL:esc(s.cat)} <span class="cnt">${ps.length}장</span>${s.rec&&!ps.length?'<span class="rec">권장</span>':''}<span class="sp"></span><button class="btn small mobile-only" data-cam="${esc(s.cat)}" title="카메라로 바로 찍기">📷 촬영</button><button class="btn small" data-add="${esc(s.cat)}">+ 사진</button></div>
      <div class="shint">${esc(s.hint||'')}</div>
      <div class="photos">${ps.map(p=>`<div class="ph" data-id="${p.id}">
-      <img src="${p.small}" alt=""><span class="no">${pad2(idx.get(p.id))}</span>
+      <img src="${p.small}" alt=""><span class="no">${pad2(idx.get(p.id))}</span>${p.isGif?'<span class="gifb">GIF</span>':''}
       ${p.gpsOrig?`<span class="warn" title="원본에 위치정보가 있었어요">${$('#optStrip').checked?'GPS 제거':'GPS 포함'}</span>`:''}
       <div class="body">
        ${auto?`<select data-k="category" title="AI 분류 결과 (직접 고쳐도 됨)">${cats.map(c=>`<option ${c===p.category?'selected':''}>${esc(c)}</option>`).join('')}</select>`:''}
@@ -884,7 +1097,7 @@ ${state.tpl==='benefit'?'생활혜택 글: 마지막 섹션에 출처 URL과 "�
   let prompt, images=[];
   if(mode==='thumb'){
     const base=pickThumbPhoto(); if(!base){ setStage('image','skip','썸네일 바탕 사진이 없어요'); return; }
-    images=[base.full];
+    images=[base.still||base.full];
     prompt=`이 실제 사진을 네이버 블로그 대표 이미지(썸네일)로 만들어 줘. 사진 속 음식·장소·사물의 모양, 색, 양은 절대 바꾸거나 더하지 마. 사진은 그대로 두고, 아래쪽이나 위쪽에 반투명 띠를 깔고 굵고 읽기 쉬운 한글 문구 "${text}"를 정확한 철자로 넣어. 다른 글자, 로고, 워터마크는 넣지 마.`;
   }else{
     const f=getForm();
@@ -942,7 +1155,7 @@ ${state.tpl==='benefit'?'- 출처 링크(a href)와 "정보 확인일" 문장, "
   setStage('final','ok','완료 — 노출 체크 탭을 확인하세요');
  }
 };
-function pickThumbPhoto(){ const ps=[...state.photos].sort((a,b)=>(b.score||0)-(a.score||0)); const pref=['음식','외부','제품 외관','공고문·포스터']; return ps.find(p=>(p.score||0)>=7) || state.photos.find(p=>pref.includes(p.category)) || state.photos[0]; }
+function pickThumbPhoto(){ const all=state.photos.filter(p=>!p.isGif).length?state.photos.filter(p=>!p.isGif):state.photos; const ps=[...all].sort((a,b)=>(b.score||0)-(a.score||0)); const pref=['음식','외부','제품 외관','공고문·포스터']; return ps.find(p=>(p.score||0)>=7) || all.find(p=>pref.includes(p.category)) || all[0]; }
 
 /* 규칙 기반 뼈대 (API 없이) */
 function localDraft(){
@@ -1113,7 +1326,7 @@ $('#cpRich').onclick=async()=>{ if(!needOut())return; const ok=await copyRich(ed
 $('#cpTitle').onclick=async()=>toast(await copyText($('#title').value)?'제목 복사됨':'복사 실패');
 $('#cpTags').onclick=async()=>toast(await copyText(getTags().map(t=>'#'+t).join(' '))?'태그 복사됨':'복사 실패');
 $('#dlHtml').onclick=()=>{ if(!needOut())return; const h=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${esc($('#title').value)}</title><style>body{max-width:720px;margin:30px auto;font-family:sans-serif;line-height:1.85;font-size:16px;padding:0 16px}img{max-width:100%}figure{margin:18px 0;text-align:center}figcaption{color:#888;font-size:13px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:6px 10px;text-align:left}</style></head><body><h1>${esc($('#title').value)}</h1>${editorHtml(true)}<p>${getTags().map(t=>'#'+esc(t)).join(' ')}</p></body></html>`; download(new Blob([h],{type:'text/html'}),safeName($('#title').value||'blog')+'.html'); };
-function orderedPhotoFiles(){ return state.order.map(o=>{ const d=o.isGen?o.item.data:o.item.full; const mime=d.slice(5,d.indexOf(';')); const ext=mime.includes('png')?'png':mime.includes('webp')?'webp':'jpg'; const label=o.isGen?'대표이미지':o.item.category.replace(/[·\s\/]/g,''); return {name:`${pad2(o.no)}_${label}.${ext}`,mime,data:b64ToBytes(d.split(',')[1])}; }); }
+function orderedPhotoFiles(){ return state.order.map(o=>{ const d=o.isGen?o.item.data:o.item.full; const mime=d.slice(5,d.indexOf(';')); const ext=mime.includes('gif')?'gif':mime.includes('png')?'png':mime.includes('webp')?'webp':'jpg'; const label=o.isGen?'대표이미지':o.item.category.replace(/[·\s\/]/g,''); return {name:`${pad2(o.no)}_${label}.${ext}`,mime,data:b64ToBytes(d.split(',')[1])}; }); }
 $('#shPhotos').onclick=async()=>{
   if(!state.order?.length){ toast('본문에 사진이 없어요'); return; }
   const files=orderedPhotoFiles().map(f=>new File([f.data],f.name,{type:f.mime}));
@@ -1122,7 +1335,7 @@ $('#shPhotos').onclick=async()=>{
     catch(e){ if(e.name!=='AbortError') toast('공유 실패: '+e.message); }
   } else { toast('이 브라우저는 사진 공유를 지원하지 않아 ZIP으로 받아요'); $('#dlZip').click(); }
 };
-$('#dlZip').onclick=()=>{ if(!state.order?.length){ toast('본문에 사진이 없어요'); return; } const files=state.order.map(o=>{ const d=o.isGen?o.item.data:o.item.full; const ext=d.startsWith('data:image/png')?'png':d.startsWith('data:image/webp')?'webp':'jpg'; const label=o.isGen?'대표이미지':o.item.category.replace(/[·\s\/]/g,''); return {name:`${pad2(o.no)}_${label}.${ext}`,data:b64ToBytes(d.split(',')[1])}; }); download(makeZip(files),safeName(mainKw()||'photos')+'_사진.zip'); };
+$('#dlZip').onclick=()=>{ if(!state.order?.length){ toast('본문에 사진이 없어요'); return; } const files=state.order.map(o=>{ const d=o.isGen?o.item.data:o.item.full; const ext=d.startsWith('data:image/gif')?'gif':d.startsWith('data:image/png')?'png':d.startsWith('data:image/webp')?'webp':'jpg'; const label=o.isGen?'대표이미지':o.item.category.replace(/[·\s\/]/g,''); return {name:`${pad2(o.no)}_${label}.${ext}`,data:b64ToBytes(d.split(',')[1])}; }); download(makeZip(files),safeName(mainKw()||'photos')+'_사진.zip'); };
 function safeName(s){ return s.replace(/[\\/:*?"<>|]/g,'').slice(0,50).trim()||'file'; }
 function download(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); }
 function b64ToBytes(b){ const s=atob(b); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; }
@@ -1253,7 +1466,7 @@ function renderGen(){
 /* 무료 캔버스 썸네일: 실제 사진 + 하단 띠 + 문구 */
 $('#btnThumbLocal').onclick=async()=>{
   const base=pickThumbPhoto(); if(!base){ toast('사진을 먼저 올려 주세요'); return; }
-  const img=await loadImg(base.full); const S=1080; const c=document.createElement('canvas'); c.width=S; c.height=S; const x=c.getContext('2d');
+  const img=await loadImg(base.still||base.full); const S=1080; const c=document.createElement('canvas'); c.width=S; c.height=S; const x=c.getContext('2d');
   const r=Math.max(S/img.naturalWidth,S/img.naturalHeight); const w=img.naturalWidth*r,h=img.naturalHeight*r; x.drawImage(img,(S-w)/2,(S-h)/2,w,h);
   const text=($('#thumbText').value.trim()||mainKw()); x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(0,S*0.72,S,S*0.28);
   x.fillStyle='#fff'; x.textAlign='center'; x.textBaseline='middle';
@@ -1309,6 +1522,284 @@ $('#btnSample').onclick=async()=>{
 };
 
 /* 홈 화면 앱(PWA): https 주소에서 열었을 때만 서비스워커 등록 (파일로 열면 건너뜀) */
+/* =========================================================
+   GIF 만들기 (v1.3) — 영상 구간 / 연속 사진 / 사진 한 장 클로즈업
+   모든 처리는 브라우저 안에서만. 외부 전송 없음.
+   ========================================================= */
+const GIF={mode:'video',videoUrl:null,vidName:'',imgs:[],one:null,focus:{x:.5,y:.5},cache:null,result:null,busy:false,stop:false,playT:0,worker:null};
+const GIF_MAXF=100;
+const gifCoreSrc=$('#gifCoreSrc').textContent;
+let gifLocalEncoder=null;
+function gifEncode(frames,W,H,opt,onProg){
+  return new Promise((ok,no)=>{
+    let w=null; try{ w=new Worker(URL.createObjectURL(new Blob([gifCoreSrc],{type:'text/javascript'}))); }catch(e){ w=null; }
+    if(!w){ try{ gifLocalEncoder=gifLocalEncoder||new Function(gifCoreSrc+';return encodeGIF;')(); ok(gifLocalEncoder(frames,W,H,opt,onProg)); }catch(e){ no(e); } return; }
+    GIF.worker=w;
+    w.onmessage=e=>{ const m=e.data; if(m.type==='progress') onProg(m.i,m.n,m.sz); else { w.terminate(); GIF.worker=null; m.type==='done'?ok(m.bytes):no(new Error(m.message)); } };
+    w.onerror=e=>{ w.terminate(); GIF.worker=null; no(new Error(e.message||'GIF 인코더 오류')); };
+    w.postMessage({frames,W,H,opt},frames.map(f=>f.data.buffer));
+  });
+}
+const even=n=>Math.max(2,Math.round(n/2)*2);
+function gifAspect(sw,sh){ const a=$('#gAspect').value; if(a==='orig') return sw/sh; const [x,y]=a.split(':').map(Number); return x/y; }
+function gifCrop(sw,sh,aspect,zoom,cx,cy){
+  let w=sw,h=sw/aspect; if(h>sh){ h=sh; w=sh*aspect; }
+  w/=zoom; h/=zoom;
+  const x=Math.max(0,Math.min(sw-w,cx*sw-w/2)), y=Math.max(0,Math.min(sh-h,cy*sh-h/2));
+  return {x,y,w,h};
+}
+const easeIO=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function gifCanvas(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; return [c,x]; }
+function gifSeek(v,t){
+  return new Promise((ok,no)=>{
+    if(Math.abs(v.currentTime-t)<0.001) t+=0.001;
+    const to=setTimeout(()=>{ v.removeEventListener('seeked',f); no(new Error('영상 위치 이동이 너무 오래 걸려요. 영상이 너무 크거나 이 브라우저가 지원하지 않는 형식일 수 있어요.')); },10000);
+    const f=()=>{ clearTimeout(to); ok(); };
+    v.addEventListener('seeked',f,{once:true}); v.currentTime=t;
+  });
+}
+function gifSig(){ return JSON.stringify([GIF.mode,$('#gAspect').value,$('#gWidth').value,$('#gFps').value,$('#gBoom').checked,
+  GIF.mode==='video'?[GIF.videoUrl,$('#gStart').value,$('#gLen').value,$('#gSpeed').value,$('#gCz').value,$('#gCx').value,$('#gCy').value]:
+  GIF.mode==='photos'?[GIF.imgs.map(i=>i.key),$('#gHold').value,$('#gTrans').value]:
+  [GIF.one&&GIF.one.key,GIF.focus.x,GIF.focus.y,$('#gKbMode').value,$('#gKbZoom').value,$('#gKbDur').value]]); }
+function gifMsg(t,p){ $('#gMsg').textContent=t||''; if(p!=null) $('#gBar').style.width=Math.round(p*100)+'%'; }
+
+/* ---------- 프레임 만들기 ---------- */
+async function gifCapture(){
+  const sig=gifSig(); if(GIF.cache&&GIF.cache.sig===sig) return GIF.cache;
+  const W0=+$('#gWidth').value, fps=+$('#gFps').value; let frames=[], W, H, still;
+  if(GIF.mode==='video'){
+    const v=$('#gVid'); if(!GIF.videoUrl||!v.videoWidth) throw new Error('영상을 먼저 골라 주세요');
+    const dur=v.duration, start=+$('#gStart').value, len=Math.min(+$('#gLen').value,(isFinite(dur)?dur:start+8)-start), speed=+$('#gSpeed').value;
+    if(len<0.2) throw new Error('시작 위치가 영상 끝에 너무 가까워요');
+    const n=Math.max(2,Math.round(len/speed*fps)); if(n>GIF_MAXF) throw new Error(`프레임이 ${n}장이라 너무 많아요. 길이나 초당 프레임을 줄여 주세요 (최대 ${GIF_MAXF}장)`);
+    const asp=gifAspect(v.videoWidth,v.videoHeight); W=even(W0); H=even(W0/asp);
+    const r=gifCrop(v.videoWidth,v.videoHeight,asp,+$('#gCz').value,+$('#gCx').value/100,+$('#gCy').value/100);
+    v.pause();
+    for(let i=0;i<n;i++){
+      if(GIF.stop) throw new Error('중지했어요');
+      const t=Math.min(start+i*speed/fps,(isFinite(dur)?dur:1e9)-0.02);
+      await gifSeek(v,t);
+      const [c,x]=gifCanvas(W,H); x.drawImage(v,r.x,r.y,r.w,r.h,0,0,W,H); frames.push({c,delay:1000/fps});
+      gifMsg(`영상에서 장면 뽑는 중 ${i+1}/${n}`,(i+1)/n*0.35);
+    }
+    still=frames[Math.floor(frames.length/2)].c;
+  }else if(GIF.mode==='photos'){
+    if(GIF.imgs.length<2) throw new Error('사진을 2장 이상 골라 주세요');
+    const f0=GIF.imgs[0].img, asp=gifAspect(f0.naturalWidth,f0.naturalHeight); W=even(W0); H=even(W0/asp);
+    const base=GIF.imgs.map(o=>{ const im=o.img, r=gifCrop(im.naturalWidth,im.naturalHeight,asp,1,.5,.5); const [c,x]=gifCanvas(W,H); x.drawImage(im,r.x,r.y,r.w,r.h,0,0,W,H); return c; });
+    const hold=+$('#gHold').value, steps=+$('#gTrans').value;
+    base.forEach((c,i)=>{
+      frames.push({c,delay:hold});
+      if(steps>0 && (i<base.length-1 || !$('#gBoom').checked)){
+        const nx=base[(i+1)%base.length];
+        for(let s=1;s<=steps;s++){ const [cc,x]=gifCanvas(W,H); x.drawImage(c,0,0); x.globalAlpha=s/(steps+1); x.drawImage(nx,0,0); frames.push({c:cc,delay:70}); }
+      }
+    });
+    if(frames.length>GIF_MAXF) throw new Error(`프레임이 ${frames.length}장이라 너무 많아요. 사진 수를 줄이거나 넘기는 방식을 '바로 넘김'으로 바꿔 주세요`);
+    still=base[0];
+  }else{
+    if(!GIF.one) throw new Error('사진을 먼저 골라 주세요');
+    const im=GIF.one.img, asp=gifAspect(im.naturalWidth,im.naturalHeight); W=even(W0); H=even(W0/asp);
+    const Z=+$('#gKbZoom').value, n=Math.max(4,Math.round(+$('#gKbDur').value*fps)), mode=$('#gKbMode').value;
+    if(n>GIF_MAXF) throw new Error(`프레임이 ${n}장이라 너무 많아요. 움직이는 시간이나 초당 프레임을 줄여 주세요`);
+    const at=p=>{ const z=1+(Z-1)*p, cx=.5+(GIF.focus.x-.5)*p, cy=.5+(GIF.focus.y-.5)*p; const r=gifCrop(im.naturalWidth,im.naturalHeight,asp,z,cx,cy); const [c,x]=gifCanvas(W,H); x.drawImage(im,r.x,r.y,r.w,r.h,0,0,W,H); return c; };
+    const seq=[]; for(let i=0;i<n;i++){ if(GIF.stop) throw new Error('중지했어요'); seq.push(at(easeIO(i/(n-1)))); gifMsg(`장면 만드는 중 ${i+1}/${n}`,(i+1)/n*0.35); await new Promise(r=>setTimeout(r,0)); }
+    const d=1000/fps;
+    if(mode==='in') frames=seq.map(c=>({c,delay:d}));
+    else if(mode==='out') frames=seq.slice().reverse().map(c=>({c,delay:d}));
+    else frames=[...seq.map(c=>({c,delay:d})),...seq.slice(0,-1).reverse().map(c=>({c,delay:d}))];
+    const peak=frames.findIndex(f=>f.c===seq[n-1]); frames[peak]={c:seq[n-1],delay:d+700};
+    frames[0]={c:frames[0].c,delay:frames[0].delay+400};
+    still=seq[n-1];
+  }
+  if(GIF.mode!=='zoom' && $('#gBoom').checked && frames.length>2) frames=[...frames,...frames.slice(1,-1).reverse()];
+  if(frames.length>GIF_MAXF*2) throw new Error('프레임이 너무 많아요. 길이를 줄여 주세요');
+  GIF.cache={sig,frames,W,H,still}; return GIF.cache;
+}
+function gifScaled(cap,w,step){
+  const h=even(w*cap.H/cap.W); const [c,x]=gifCanvas(w,h); const out=[];
+  for(let i=0;i<cap.frames.length;i+=step){
+    let delay=0; for(let j=i;j<Math.min(i+step,cap.frames.length);j++) delay+=cap.frames[j].delay;
+    x.clearRect(0,0,w,h); x.drawImage(cap.frames[i].c,0,0,w,h);
+    out.push({data:x.getImageData(0,0,w,h).data,delay});
+  }
+  return {frames:out,w,h};
+}
+function gifPlan(prev,size,target){ // 다음 시도의 가로 크기·프레임 간격
+  let {w,step}=prev;
+  if(w>320){ const nw=even(Math.max(320,w*Math.sqrt(target/size)*0.92)); return {w:Math.min(nw,w-16),step}; }
+  if(step<3) return {w,step:step+1};
+  return null;
+}
+async function gifBuild(){
+  if(GIF.busy) return; gifStopPlay(); GIF.busy=true; GIF.stop=false; $('#gStop').disabled=false; $('#gMake').disabled=$('#gPreview').disabled=true;
+  try{
+    const cap=await gifCapture();
+    const target=+$('#gTarget').value*1024*1024, colors=+$('#gColors').value, dither=$('#gDither').checked?0.6:0;
+    const tol=GIF.mode==='video'?8:3;
+    let plan={w:cap.W,step:1}, bytes=null, used=plan, tries=0;
+    while(plan){
+      if(GIF.stop) throw new Error('중지했어요');
+      tries++; const s=gifScaled(cap,plan.w,plan.step); used={...plan,h:s.h,n:s.frames.length};
+      bytes=await gifEncode(s.frames,s.w,s.h,{colors,dither,tol},(i,n,sz)=>gifMsg(`GIF로 묶는 중 ${i}/${n} (${(sz/1048576).toFixed(1)}MB)${tries>1?` · ${tries}번째 시도`:''}`,0.35+0.65*i/n));
+      if(bytes.length<=target||tries>=6) break;
+      plan=gifPlan(plan,bytes.length,target);
+      if(plan) gifMsg(`용량 ${(bytes.length/1048576).toFixed(1)}MB가 목표보다 커서 줄여서 다시 만드는 중…`);
+    }
+    const blob=new Blob([bytes],{type:'image/gif'});
+    if(GIF.result) URL.revokeObjectURL(GIF.result.url);
+    const secs=cap.frames.reduce((a,f)=>a+f.delay,0)/1000;
+    GIF.result={blob,url:URL.createObjectURL(blob),w:used.w,h:used.h,n:used.n,still:cap.still,secs};
+    $('#gOut').src=GIF.result.url; $('#gRes').hidden=false;
+    const notes=[]; if(used.w<cap.W) notes.push(`용량을 맞추려고 가로를 ${cap.W}→${used.w}px로 줄였어요`); if(used.step>1) notes.push(`프레임을 ${used.step}장에 1장꼴로 줄였어요`);
+    const over=bytes.length>target;
+    $('#gInfo').innerHTML=`${used.w}×${used.h}px · ${used.n}프레임 · ${secs.toFixed(1)}초 · <b>${(bytes.length/1048576).toFixed(2)}MB</b>${notes.length?'<br>'+esc(notes.join(' / ')):''}${over?'<br><span style="color:var(--red)">목표 용량을 넘었어요. 길이를 줄이거나 색 수·가로 크기를 낮춰 주세요.</span>':''}`;
+    gifMsg('완료',1); log('GIF 생성',`${used.w}x${used.h}`,used.n+'프레임',(bytes.length/1048576).toFixed(2)+'MB');
+  }catch(e){ gifMsg(e.message,0); if(e.message!=='중지했어요') log('GIF 오류',e.message); }
+  finally{ GIF.busy=false; $('#gStop').disabled=true; $('#gMake').disabled=$('#gPreview').disabled=false; }
+}
+/* ---------- 미리보기 ---------- */
+function gifStopPlay(){ clearTimeout(GIF.playT); GIF.playT=0; }
+async function gifPreview(){
+  if(GIF.busy) return; gifStopPlay(); GIF.busy=true; GIF.stop=false; $('#gStop').disabled=false;
+  try{
+    const cap=await gifCapture(); gifMsg(`미리보기 ${cap.frames.length}프레임 (실제 GIF는 색 수가 줄어 조금 달라 보일 수 있어요)`,0);
+    const st=$('#gStage'); st.width=cap.W; st.height=cap.H; const x=st.getContext('2d'); let i=0;
+    const tick=()=>{ x.drawImage(cap.frames[i].c,0,0); const d=cap.frames[i].delay; i=(i+1)%cap.frames.length; GIF.playT=setTimeout(tick,d); };
+    tick();
+  }catch(e){ gifMsg(e.message,0); }
+  finally{ GIF.busy=false; $('#gStop').disabled=true; }
+}
+function gifDrawStage(){
+  if(GIF.busy) return; gifStopPlay();
+  const st=$('#gStage'), x=st.getContext('2d'), W0=480;
+  if(GIF.mode==='video'){
+    const v=$('#gVid'); if(!v.videoWidth){ x.clearRect(0,0,st.width,st.height); return; }
+    const asp=gifAspect(v.videoWidth,v.videoHeight); st.width=W0; st.height=even(W0/asp);
+    const r=gifCrop(v.videoWidth,v.videoHeight,asp,+$('#gCz').value,+$('#gCx').value/100,+$('#gCy').value/100);
+    x.drawImage(v,r.x,r.y,r.w,r.h,0,0,st.width,st.height);
+    $('#gStageHint').textContent='GIF에 들어갈 범위예요. 확대·위치로 접시를 화면 가운데에 맞추세요.';
+  }else if(GIF.mode==='photos'){
+    if(!GIF.imgs.length){ x.clearRect(0,0,st.width,st.height); $('#gStageHint').textContent='사진을 2장 이상 고르면 여기에 미리 보여요.'; return; }
+    const im=GIF.imgs[0].img, asp=gifAspect(im.naturalWidth,im.naturalHeight); st.width=W0; st.height=even(W0/asp);
+    const r=gifCrop(im.naturalWidth,im.naturalHeight,asp,1,.5,.5); x.drawImage(im,r.x,r.y,r.w,r.h,0,0,st.width,st.height);
+    $('#gStageHint').textContent=`첫 장면이에요. 모든 사진은 가운데를 기준으로 같은 비율로 잘려요.`;
+  }else{
+    if(!GIF.one){ x.clearRect(0,0,st.width,st.height); $('#gStageHint').textContent='사진을 고르면 여기에 보여요.'; return; }
+    const im=GIF.one.img, s=Math.min(W0/im.naturalWidth,W0/im.naturalHeight); st.width=Math.round(im.naturalWidth*s); st.height=Math.round(im.naturalHeight*s);
+    x.drawImage(im,0,0,st.width,st.height);
+    const asp=gifAspect(im.naturalWidth,im.naturalHeight), Z=+$('#gKbZoom').value;
+    const r0=gifCrop(im.naturalWidth,im.naturalHeight,asp,1,.5,.5), r1=gifCrop(im.naturalWidth,im.naturalHeight,asp,Z,GIF.focus.x,GIF.focus.y);
+    x.lineWidth=2; x.strokeStyle='rgba(255,255,255,.6)'; x.setLineDash([]); x.strokeRect(r0.x*s,r0.y*s,r0.w*s,r0.h*s);
+    x.strokeStyle='#03c75a'; x.setLineDash([6,4]); x.strokeRect(r1.x*s,r1.y*s,r1.w*s,r1.h*s); x.setLineDash([]);
+    const fx=GIF.focus.x*st.width, fy=GIF.focus.y*st.height; x.fillStyle='#03c75a'; x.beginPath(); x.arc(fx,fy,7,0,Math.PI*2); x.fill(); x.strokeStyle='#fff'; x.stroke();
+    $('#gStageHint').textContent='클로즈업할 곳을 누르세요. 흰 네모는 시작 범위, 초록 점선은 가장 가까이 다가간 범위예요.';
+  }
+}
+/* ---------- 입력 ---------- */
+function gifSetMode(m){
+  GIF.mode=m; gifStopPlay();
+  $$('#gModes .tab').forEach(t=>t.classList.toggle('on',t.dataset.m===m));
+  $$('#mGif [data-gm]').forEach(el=>el.hidden=!el.dataset.gm.split(' ').includes(m));
+  $('#gPicker').hidden=true; gifDrawStage();
+}
+function gifLoadVideo(file){
+  if(GIF.videoUrl) URL.revokeObjectURL(GIF.videoUrl);
+  const v=$('#gVid'); GIF.videoUrl=URL.createObjectURL(file); GIF.vidName=file.name.replace(/\.[^.]+$/,'');
+  v.hidden=false; v.src=GIF.videoUrl; GIF.cache=null;
+  gifMsg('영상 여는 중…',0);
+  v.onloadedmetadata=()=>{
+    const d=v.duration, okDur=isFinite(d);
+    $('#gStart').max=okDur?Math.max(0,d-0.3).toFixed(2):'60'; $('#gStart').value=0; $('#gStartV').textContent='0.0초';
+    $('#gLen').max=okDur?Math.max(0.5,Math.min(8,d)).toFixed(1):'8'; if(okDur&&+$('#gLen').value>d) $('#gLen').value=Math.min(3,d).toFixed(1);
+    $('#gLenV').textContent=(+$('#gLen').value).toFixed(1)+'초';
+    $('#gVidInfo').textContent=`${v.videoWidth}×${v.videoHeight} · ${okDur?d.toFixed(1)+'초':'길이 알 수 없음'} · 숟가락으로 떠 올리는 장면이 시작되는 곳을 시작 위치로 잡으세요.`;
+    gifMsg('',0);
+  };
+  v.onloadeddata=()=>{ gifDrawStage(); v.play().then(()=>v.pause()).catch(()=>{}); };
+  v.onseeked=()=>{ if(!GIF.busy) gifDrawStage(); };
+  v.onerror=()=>gifMsg('이 영상 형식을 브라우저가 읽지 못해요. 아이폰 HEVC(고효율) 영상이면 카메라 설정을 "높은 호환성"으로 찍거나, 갤러리에서 다른 형식으로 저장한 뒤 다시 골라 주세요.',0);
+}
+async function gifImgFrom(src,key,name){ const img=await loadImg(src); return {img,key,name}; }
+async function gifAddImgFiles(files){
+  for(const f of files){ if(!f.type.startsWith('image/')) continue; const url=URL.createObjectURL(f); try{ GIF.imgs.push(await gifImgFrom(url,url,f.name)); }catch(e){ toast(f.name+': '+e.message); } }
+  GIF.cache=null; gifRenderThumbs(); gifDrawStage();
+}
+function gifRenderThumbs(){
+  $('#gThumbs').innerHTML=GIF.imgs.map((o,i)=>`<div class="gt"><img src="${o.img.src}" alt=""><span class="no">${i+1}</span><div class="ctl"><button class="btn small" data-gu="${i}" title="앞으로">◀</button><button class="btn small" data-gx="${i}" title="빼기">✕</button><button class="btn small" data-gd="${i}" title="뒤로">▶</button></div></div>`).join('')
+    +(GIF.imgs.length?'':'<div class="hint">고른 순서대로 넘어가요. 숟가락으로 뜨는 과정을 연속 촬영한 사진이 잘 어울려요.</div>');
+  const mv=(i,j)=>{ if(j<0||j>=GIF.imgs.length) return; [GIF.imgs[i],GIF.imgs[j]]=[GIF.imgs[j],GIF.imgs[i]]; GIF.cache=null; gifRenderThumbs(); gifDrawStage(); };
+  $$('#gThumbs [data-gu]').forEach(b=>b.onclick=()=>mv(+b.dataset.gu,+b.dataset.gu-1));
+  $$('#gThumbs [data-gd]').forEach(b=>b.onclick=()=>mv(+b.dataset.gd,+b.dataset.gd+1));
+  $$('#gThumbs [data-gx]').forEach(b=>b.onclick=()=>{ GIF.imgs.splice(+b.dataset.gx,1); GIF.cache=null; gifRenderThumbs(); gifDrawStage(); });
+}
+function gifShowPicker(multi){
+  const ps=state.photos.filter(p=>!p.isGif);
+  const box=$('#gPicker');
+  if(!ps.length){ toast('작성기에 올린 사진이 아직 없어요'); return; }
+  box.hidden=false;
+  box.innerHTML=`<div class="hint">${multi?'넣을 사진을 차례로 누르세요.':'클로즈업할 사진을 누르세요.'} <button class="btn small" id="gPickDone">닫기</button></div><div class="gthumbs">${ps.map(p=>`<div class="gt" data-pk="${p.id}"><img src="${p.small}" alt=""><span class="no">${esc(p.category)}</span></div>`).join('')}</div>`;
+  $('#gPickDone').onclick=()=>box.hidden=true;
+  $$('#gPicker [data-pk]').forEach(el=>el.onclick=async()=>{
+    const p=state.photos.find(x=>x.id==el.dataset.pk); if(!p) return;
+    const o=await gifImgFrom(p.full,'ph'+p.id,p.memo||p.category);
+    if(multi){ GIF.imgs.push(o); GIF.cache=null; gifRenderThumbs(); el.style.opacity=.4; }
+    else { GIF.one=o; GIF.focus={x:.5,y:.5}; GIF.cache=null; box.hidden=true; }
+    gifDrawStage();
+  });
+}
+function gifSlotOptions(){
+  const t=TEMPLATES[state.tpl]; const def=t.cats.includes('음식')?'음식':(t.slots[0]&&t.slots[0].cat)||'auto';
+  $('#gSlot').innerHTML=[...t.slots.map(s=>s.cat),'auto'].map(c=>`<option value="${esc(c)}" ${c===def?'selected':''}>${c==='auto'?AUTO_LABEL:esc(c)} 칸</option>`).join('');
+}
+function openGif(mode,file,slot){
+  gifSlotOptions(); if(slot&&slot!=='auto') $('#gSlot').value=slot;
+  $('#mGif').classList.add('on'); gifSetMode(mode||GIF.mode);
+  if(file) gifLoadVideo(file);
+}
+async function gifToSlot(){
+  const R=GIF.result; if(!R) return;
+  const slot=$('#gSlot').value; const full=await blobToDataURL(R.blob);
+  const sc=(c,max)=>{ const r=Math.min(1,max/Math.max(c.width,c.height)); const [o,x]=gifCanvas(Math.round(c.width*r),Math.round(c.height*r)); x.drawImage(c,0,0,o.width,o.height); return o; };
+  const name=`gif_${GIF.mode==='video'?(GIF.vidName||'video'):GIF.mode==='zoom'?'closeup':'photos'}.gif`;
+  const ph={ id:state.nextId++, name, gpsOrig:false, taken:null, full, small:sc(R.still,768).toDataURL('image/jpeg',0.8), still:sc(R.still,1600).toDataURL('image/jpeg',0.88),
+    isGif:true, w:R.w, h:R.h, slot, category: slot==='auto'? guessCatByName(name) : slot, memo:$('#gMemo').value.trim(), desc:'', alt:'', caption:'', aiCat:false, score:0 };
+  state.photos.push(ph); renderPhotos();
+  toast(`GIF를 ${slot==='auto'?AUTO_LABEL:slot} 칸에 넣었어요`);
+}
+$('#btnGif').onclick=()=>openGif();
+$('#gClose').onclick=()=>{ GIF.stop=true; gifStopPlay(); $('#mGif').classList.remove('on'); $('#gVid').pause(); };
+$('#mGif').onclick=e=>{ if(e.target.id==='mGif') $('#gClose').click(); };
+$$('#gModes .tab').forEach(t=>t.onclick=()=>gifSetMode(t.dataset.m));
+$('#gPickVid').onclick=()=>$('#gVidFile').click(); $('#gCamVid').onclick=()=>$('#gVidCam').click();
+['#gVidFile','#gVidCam'].forEach(s=>$(s).onchange=e=>{ const f=e.target.files[0]; if(f) gifLoadVideo(f); e.target.value=''; });
+$('#gUseCur').onclick=()=>{ const v=$('#gVid'); $('#gStart').value=v.currentTime.toFixed(2); $('#gStart').oninput(); };
+$('#gStart').oninput=()=>{ const v=$('#gVid'); $('#gStartV').textContent=(+$('#gStart').value).toFixed(1)+'초'; if(GIF.videoUrl&&!GIF.busy){ v.pause(); v.currentTime=+$('#gStart').value; } };
+$('#gLen').oninput=()=>$('#gLenV').textContent=(+$('#gLen').value).toFixed(1)+'초';
+$('#gCz').oninput=()=>{ $('#gCzV').textContent=(+$('#gCz').value).toFixed(1)+'배'; gifDrawStage(); };
+['#gCx','#gCy','#gAspect'].forEach(s=>$(s).addEventListener('input',gifDrawStage));
+$('#gKbZoom').oninput=()=>{ $('#gKbZoomV').textContent=(+$('#gKbZoom').value).toFixed(1)+'배'; gifDrawStage(); };
+$('#gKbDur').oninput=()=>$('#gKbDurV').textContent=(+$('#gKbDur').value).toFixed(1)+'초';
+$('#gPickImgs').onclick=()=>$('#gImgFiles').click();
+$('#gImgFiles').onchange=e=>{ gifAddImgFiles([...e.target.files]); e.target.value=''; };
+$('#gClrImgs').onclick=()=>{ GIF.imgs=[]; GIF.cache=null; gifRenderThumbs(); gifDrawStage(); };
+$('#gFromSlots').onclick=()=>gifShowPicker(true);
+$('#gFromSlot1').onclick=()=>gifShowPicker(false);
+$('#gPickOne').onclick=()=>$('#gOneFile').click();
+$('#gOneFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; const url=URL.createObjectURL(f); try{ GIF.one=await gifImgFrom(url,url,f.name); GIF.focus={x:.5,y:.5}; GIF.cache=null; gifDrawStage(); }catch(err){ toast(err.message); } };
+$('#gStage').onclick=e=>{
+  if(GIF.mode!=='zoom'||!GIF.one||GIF.busy) return;
+  const r=e.target.getBoundingClientRect(); GIF.focus={x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}; GIF.cache=null; gifDrawStage();
+};
+$('#gPreview').onclick=gifPreview;
+$('#gMake').onclick=gifBuild;
+$('#gStop').onclick=()=>{ GIF.stop=true; if(GIF.worker){ GIF.worker.terminate(); GIF.worker=null; GIF.busy=false; $('#gStop').disabled=true; $('#gMake').disabled=$('#gPreview').disabled=false; gifMsg('중지했어요',0); } };
+$('#gSave').onclick=()=>{ if(GIF.result) download(GIF.result.blob,safeName(($('#gMemo').value.trim()||mainKw()||'blog')+'_gif')+'.gif'); };
+$('#gShare').onclick=async()=>{ if(!GIF.result) return; const f=new File([GIF.result.blob],safeName($('#gMemo').value.trim()||'blog')+'.gif',{type:'image/gif'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){ if(e.name!=='AbortError') toast('공유 실패: '+e.message); } } else $('#gSave').click(); };
+$('#gToSlot').onclick=gifToSlot;
+
 if('serviceWorker' in navigator && location.protocol==='https:'){ navigator.serviceWorker.register('sw.js').catch(e=>log('서비스워커 등록 실패',e.message)); }
 /* 시작 */
 renderTabs(); renderFields(); renderStages(); renderPhotos(); updateKeyHint();

@@ -1,6 +1,6 @@
 // 네이버 블로그 작성기 서비스워커 v1.2
 // 앱 화면 파일만 저장해 두고(오프라인 열기용), AI API 호출(다른 주소)에는 손대지 않습니다.
-const CACHE = 'nbw-v1.2';
+const CACHE = 'nbw-v1.3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
